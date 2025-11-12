@@ -1,0 +1,55 @@
+"$schema" = 'https://starship.rs/config-schema.json'
+
+# Clean minimal prompt with better spacing
+add_newline = true
+
+# Minimal format - directory, git info, then prompt on new line
+format = '''\[$directory\]($status)
+$character'''
+
+# Subtle prompt characters
+[character]
+disabled = false
+success_symbol = '[›](dim green)'
+error_symbol = '[›](dim yellow)'
+
+# Clean directory display
+[directory]
+disabled = false
+format = '[$path]($style)'
+style = 'cyan'
+truncation_length = 0
+truncate_to_repo = false
+truncation_symbol = '…/'
+home_symbol = '~'
+
+# Minimal git branch
+[git_branch]
+disabled = false
+format = ' [$symbol$branch]($style)'
+symbol = ''
+style = 'purple'
+
+# Clean git status indicators
+[git_status]
+disabled = false
+format = '([$all_status$ahead_behind]($style))'
+style = 'dim white'
+conflicted = '='
+ahead = '⇡'
+behind = '⇣'
+diverged = '⇕'
+untracked = '?'
+stashed = '$'
+modified = '!'
+staged = '+'
+renamed = '»'
+deleted = '✘'
+
+# Gentle error status - only show on failure
+[status]
+disabled = false
+symbol = ''
+success_symbol = ''
+format = '[\[$symbol errno=$status msg=$common_meaning$signal_name$maybe_int\]]($style) '
+map_symbol = true

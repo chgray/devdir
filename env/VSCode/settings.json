@@ -1,0 +1,45 @@
+{
+    "cmake.configureOnOpen": true,
+    "editor.rulers": [
+        80,
+        120
+    ],
+    "editor.suggestSelection": "first",
+    "vsintellicode.modify.editor.suggestSelection": "automaticallyOverrodeDefaultValue",
+    "C_Cpp.default.enableConfigurationSquiggles": false,
+    "cSpell.userWords": [
+        "appliciable",
+        "gamify",
+        "touchless"
+    ],
+    "editor.renderControlCharacters": false,
+    "powershell.promptToUpdatePowerShell": false,
+    "debug.onTaskErrors": "abort",
+    "files.exclude": {
+        "**/.classpath": true,
+        "**/.project": true,
+        "**/.settings": true,
+        "**/.factorypath": true
+    },
+    "workbench.editor.enablePreview": false,
+    "security.workspace.trust.untrustedFiles": "open",
+    "editor.renderWhitespace": "all",
+   "editor.accessibilitySupport": "off",
+   "window.menuBarVisibility": "classic",
+    "files.autoSave": "afterDelay",
+    "[markdown]": {
+        "editor.rulers": [80, 120],
+        "rewrap.wrappingColumn": 80,
+        "rewrap.autoWrap.enabled":true
+    },
+    "[json]": {
+        "editor.defaultFormatter": "esbenp.prettier-vscode"
+    },
+
+    "markdownlint.config": {
+        "MD028": false,
+        "MD025": {
+            "front_matter_title": ""
+        }
+    },
+}

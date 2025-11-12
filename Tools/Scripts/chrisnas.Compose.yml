@@ -1,0 +1,27 @@
+# Much taken from https://github.com/dockur/samba/blob/master/compose.yml
+services:
+  httpd:
+    profiles: ["httpd"]
+    build:
+      context: .
+      dockerfile: Dockerfile.httpd.busywait
+    container_name: CHRIS_HTTPD
+    ports:
+      - "8080:80"
+    volumes:
+      - ../Configs/HTTPD_BusyWait/site/:/usr/share/nginx/html:ro
+    restart: unless-stopped
+
+  sshd:
+    profiles: ["sshd"]
+    build:
+      context: .
+      dockerfile: Dockerfile.sshd
+    container_name: CHRIS_SSHD
+    ports:
+      - "22:22"
+    volumes:
+      - /:/All_RO:ro
+      - /volume1/Data:/Data:rw
+      - /volume1/git:/git:rw
+    restart: unless-stopped

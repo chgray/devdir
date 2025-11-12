@@ -1,0 +1,70 @@
+{
+    "cmake.configureOnOpen": true,
+    "editor.rulers": [
+        80,
+        120
+    ],
+    "editor.suggestSelection": "first",
+    "vsintellicode.modify.editor.suggestSelection": "automaticallyOverrodeDefaultValue",
+    "C_Cpp.default.enableConfigurationSquiggles": false,
+    "cSpell.userWords": [
+        "appliciable",
+        "gamify",
+        "touchless"
+    ],
+    "editor.renderControlCharacters": false,
+    "powershell.promptToUpdatePowerShell": false,
+    "debug.onTaskErrors": "abort",
+    "files.exclude": {
+        "**/.classpath": true,
+        "**/.project": true,
+        "**/.settings": true,
+        "**/.factorypath": true
+    },
+    "workbench.editor.enablePreview": false,
+    "security.workspace.trust.untrustedFiles": "open",
+    "remote.SSH.localServerDownload": "auto",
+    "editor.renderWhitespace": "all",
+    "editor.accessibilitySupport": "off",
+    "[c]": {
+        "editor.defaultFormatter": "ms-vscode.cpptools"
+    },
+    "window.menuBarVisibility": "classic",
+    "files.autoSave": "afterDelay",
+    "[python]": {
+        "editor.formatOnType": true
+    },
+    "git.openRepositoryInParentFolders": "never",
+    "markdown.marp.exportType": "pptx",
+    "zenMode.hideLineNumbers": false,
+    "terminal.explorerKind": "external",
+    "markdown-mermaid.languages": [
+        "mermaid"
+    ],
+    "github.copilot.editor.enableAutoCompletions": true,
+    "files.trimTrailingWhitespace": true,
+    "makefile.configureOnOpen": true,
+    "gitlens.mode.active": "zen",
+    "cmake.pinnedCommands": [
+        "workbench.action.tasks.configureTaskRunner",
+        "workbench.action.tasks.runTask"
+    ],
+    "git.autofetch": true,
+
+    "[markdown]": {
+        "editor.rulers": [80, 120],
+        "rewrap.wrappingColumn": 80,
+        "rewrap.autoWrap.enabled":true
+    },
+    "[json]": {
+        "editor.defaultFormatter": "esbenp.prettier-vscode"
+    },
+
+    "markdownlint.config": {
+        "MD028": false,
+        "MD025": {
+            "front_matter_title": ""
+        }
+    },
+    "githubPullRequests.pullBranch": "never",
+  }

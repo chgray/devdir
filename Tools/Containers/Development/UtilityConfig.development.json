@@ -1,0 +1,23 @@
+{
+  "name": "chgray123/dev_sandbox",
+  "dockerfile": "Dockerfile.development",
+  "description": "Fedora-based development container with full console tools, vim/neovim configuration, and custom Linux environment setup",
+  "tag": "latest",
+  "copyOperations": [
+    {
+      "source": "../../../../env/Linux/InstallLinux",
+      "destination": "/InstallLinux",
+      "type": "file"
+    },
+    {
+      "source": "../../../../env/Linux/.profile",
+      "destination": "/.profile",
+      "type": "file"
+    },
+    {
+      "source": "../../../../env/Linux/.bashrc",
+      "destination": "/.bashrc",
+      "type": "file"
+    }
+  ]
+}

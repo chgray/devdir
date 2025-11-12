@@ -1,0 +1,537 @@
+#!/bin/bash
+
+echo "DevDir Script!"
+
+# ========================================
+# PATH Management
+# ========================================
+
+# Add a directory to PATH if it exists
+add_to_path() {
+    if [ $# -ne 1 ]; then
+        echo "Error: add_to_path requires exactly 1 argument (directory path)"
+        return 1
+    fi
+
+    local dir="$1"
+
+    # Check if directory exists
+    if [ -d "$dir" ]; then
+        # Check if directory is already in PATH
+        if [[ ":$PATH:" != *":$dir:"* ]]; then
+            export PATH="$dir:$PATH"
+            echo "Added '$dir' to PATH"
+        else
+            echo "Directory '$dir' is already in PATH"
+        fi
+    else
+        echo -e "\033[0;31mError: Directory '$dir' does not exist\033[0m"
+        echo "Press any key to continue..."
+        read -n 1 -s -r
+    fi
+}
+
+
+# 
+# We will shortly decide if we're running as part of an interactive shell, or on behalf of a script
+#
+# Run a (very) limited number of commands each time
+# 
+# Add common directories to PATH
+# add_to_path ~/.local/bin/tools
+add_to_path ~/.local/bin
+add_to_path ~/.dotnet
+add_to_path ~/devdir/Tools/Containers/Scripts
+
+# GIT
+git config --global user.name "Chris Gray"
+git config --global user.email "chgray@gmail.com"
+
+
+
+# Only run if this is an interactive shell
+case $- in
+    *i*) ;;
+    *) return 2>/dev/null || echo "skipping devdir, not interactive"; exit 0 ;;
+esac
+
+# Silently exit if running in VSCode
+if [ "$TERM_PROGRAM" = "vscode" ]; then
+    echo "SKipping devdir setup, we're running on VSCODE"
+    return
+fi
+
+# Check if nvim config exists, if not clone it
+if [ ! -d "${XDG_CONFIG_HOME:-$HOME/.config}"/nvim ]; then
+    git clone https://github.com/chgray/nvim.git "${XDG_CONFIG_HOME:-$HOME/.config}"/nvim
+fi
+
+refresh_file() {
+    # Check if exactly 2 arguments are provided
+    if [ $# -ne 2 ]; then
+        echo "Error: refresh_file requires exactly 2 arguments (source and destination)"
+        return 1
+    fi
+
+    local source="$2"
+    local destination="$1"
+
+    # Check if source file exists
+    if [ ! -f "$source" ]; then
+        echo "Error: Source file '$source' does not exist"
+        return 0 
+    fi
+
+    # If destination doesn't exist, no need to compare
+    if [ ! -f "$destination" ]; then
+        echo "Destination file '$destination' does not exist. Nothing to refresh."
+	cp "$source" "$destination"
+	return 0
+    fi
+
+    # Compare files
+    if ! cmp -s "$source" "$destination"; then
+        echo "Files differ. Do you want to overwrite '$destination' with '$source'? (y/n)"
+        read -r response
+        if [[ "$response" =~ ^[Yy]$ ]]; then
+            cp "$source" "$destination"
+            echo "File '$destination' has been refreshed from '$source'"
+        else
+            echo "File refresh cancelled"
+        fi
+    else
+        echo "Files are identical. No refresh needed."
+    fi
+}
+# ========================================
+# Alias Management
+# ========================================
+
+# Create conditional aliases based on command availability
+setup_editor_aliases() {
+    # Alias vim and vi to nvim if nvim is installed
+    if command -v nvim &> /dev/null; then
+        alias vim='nvim'
+        alias vi='nvim'
+        echo "Aliased vim and vi to nvim"
+    fi
+}
+
+# ========================================
+# Terminal Configuration
+# ========================================
+
+# Configure terminal settings
+configure_terminal() {
+    # Ghostty configuration
+    if [ ! -d $HOME/.config/ghostty/ ]; then
+        mkdir -p $HOME/.config/ghostty/
+    fi
+    refresh_file "$HOME/.config/ghostty/config" "$HOME/devdir/env/Mac/ghostty.config"
+
+    # Tmux configuration
+    refresh_file $HOME/.tmux.conf $HOME/devdir/env/Linux/.tmux.conf
+    tmux source $HOME/.tmux.conf 2>/dev/null
+
+    # Starship prompt configuration if installed
+    if command -v starship &> /dev/null; then
+        # Set up starship configuration
+        if [ ! -d $HOME/.config ]; then
+            mkdir -p $HOME/.config
+        fi
+        refresh_file "$HOME/.config/starship.toml" "$HOME/devdir/env/Linux/starship.toml"
+
+        # Initialize starship for bash
+        eval "$(starship init bash)"
+        echo "Starship prompt initialized"
+    fi
+}
+
+# ========================================
+# Tmux Session Management
+# ========================================
+
+# Select and attach to a tmux session with a text-based menu (tmux only)
+tmux_only_selection() {
+    # Check if tmux is installed
+    if ! command -v tmux &> /dev/null; then
+        echo "tmux is not installed on this system"
+        return 1
+    fi
+
+    # Check if we're already in a tmux session
+    if [ -n "$TMUX" ]; then
+        echo "Already in a tmux session"
+        return 0
+    fi
+
+    # Get list of tmux sessions
+    local sessions=$(tmux list-sessions 2>/dev/null)
+
+    # If no sessions exist, create a new one
+    if [ -z "$sessions" ]; then
+        echo "No tmux sessions found. Creating new session..."
+        tmux new-session
+        return 0
+    fi
+
+    # Display menu
+    echo "========================================="
+    echo "Available tmux sessions:"
+    echo "========================================="
+
+    # Parse and display sessions with numbers
+    local session_names=()
+    local counter=0
+    while IFS= read -r line; do
+        # Extract session name (first field before the colon)
+        local session_name=$(echo "$line" | cut -d: -f1)
+        session_names+=("$session_name")
+        echo "  [$counter] $line"
+        ((counter++))
+    done <<< "$sessions"
+
+    echo "  [n] Create new session"
+    echo "  [q] Quit without attaching"
+    echo "========================================="
+
+    # Prompt for selection
+    local choice
+    while true; do
+        read -p "Select a session (0-$((${#session_names[@]}-1)), n, or q): " choice
+
+        # Handle quit
+        if [[ "$choice" == "q" ]] || [[ "$choice" == "Q" ]]; then
+            echo "Exiting without attaching to a session"
+            return 0
+        fi
+
+        # Handle new session
+        if [[ "$choice" == "n" ]] || [[ "$choice" == "N" ]]; then
+            echo "Creating new tmux session..."
+            tmux new-session
+            return 0
+        fi
+
+        # Handle numeric selection
+        if [[ "$choice" =~ ^[0-9]+$ ]] && [ "$choice" -ge 0 ] && [ "$choice" -lt "${#session_names[@]}" ]; then
+            local selected_session="${session_names[$choice]}"
+            echo "Attaching to session: $selected_session"
+            tmux attach-session -t "$selected_session"
+            return 0
+        else
+            echo "Invalid selection. Please try again."
+        fi
+    done
+}
+
+# Unified session selection - combines tmux sessions and SSH hosts
+session_selection() {
+    # Check if we're already in a tmux session
+    if [ -n "$TMUX" ]; then
+        echo "Already in a tmux session"
+        return 0
+    fi
+
+    # Check if tmux is installed
+    local tmux_available=false
+    if command -v tmux &> /dev/null; then
+        tmux_available=true
+    fi
+
+    # Get list of tmux sessions if tmux is available
+    local tmux_sessions=""
+    if [ "$tmux_available" = true ]; then
+        tmux_sessions=$(tmux list-sessions 2>/dev/null)
+    fi
+
+    # Get list of SSH hosts
+    local ssh_hosts=$(parse_known_hosts 2>/dev/null)
+
+    # If no tmux sessions and no ssh hosts, create new tmux session
+    if [ -z "$tmux_sessions" ] && [ -z "$ssh_hosts" ]; then
+        if [ "$tmux_available" = true ]; then
+            echo "No tmux sessions or SSH hosts found. Creating new tmux session..."
+            tmux new-session
+            return 0
+        else
+            echo "No tmux or SSH hosts available"
+            return 0
+        fi
+    fi
+
+    # Display unified menu
+    echo "========================================="
+    echo "Session Selection"
+    echo "========================================="
+
+    local options=()
+    local option_types=()
+    local counter=0
+
+    # Add tmux sessions
+    if [ -n "$tmux_sessions" ]; then
+        echo "TMUX Sessions:"
+        while IFS= read -r line; do
+            local session_name=$(echo "$line" | cut -d: -f1)
+            options+=("$session_name")
+            option_types+=("tmux")
+            echo "  [$counter] [TMUX] $line"
+            ((counter++))
+        done <<< "$tmux_sessions"
+        echo ""
+    fi
+
+    # Add SSH hosts
+    if [ -n "$ssh_hosts" ]; then
+        echo "SSH Hosts:"
+        while IFS= read -r host; do
+            options+=("$host")
+            option_types+=("ssh")
+            echo "  [$counter] [SSH] $host"
+            ((counter++))
+        done <<< "$ssh_hosts"
+        echo ""
+    fi
+
+    # Add action options
+    echo "Actions:"
+    if [ "$tmux_available" = true ]; then
+        echo "  [n] Create new tmux session"
+    fi
+    echo "  [m] Manual SSH entry"
+    echo "  [q] Quit without connecting"
+    echo "========================================="
+
+    # Prompt for selection
+    local choice
+    while true; do
+        read -p "Select (0-$((${#options[@]}-1)), $([ "$tmux_available" = true ] && echo "n, ")m, or q): " choice
+
+        # Handle quit
+        if [[ "$choice" == "q" ]] || [[ "$choice" == "Q" ]]; then
+            echo "Exiting without connecting"
+            return 0
+        fi
+
+        # Handle new tmux session
+        if [[ "$choice" == "n" ]] || [[ "$choice" == "N" ]]; then
+            if [ "$tmux_available" = true ]; then
+                echo "Creating new tmux session..."
+                tmux new-session
+                return 0
+            else
+                echo "tmux is not available"
+                continue
+            fi
+        fi
+
+        # Handle manual SSH entry
+        if [[ "$choice" == "m" ]] || [[ "$choice" == "M" ]]; then
+            read -p "Enter hostname or user@hostname: " manual_host
+            if [ -n "$manual_host" ]; then
+                clear
+                echo "Connecting to $manual_host..."
+                SKIP_TMUX=1 NO_TMUX=1 ssh "$manual_host"
+                return 0
+            else
+                echo "No hostname entered"
+                continue
+            fi
+        fi
+
+        # Handle numeric selection
+        if [[ "$choice" =~ ^[0-9]+$ ]] && [ "$choice" -ge 0 ] && [ "$choice" -lt "${#options[@]}" ]; then
+            local selected_option="${options[$choice]}"
+            local selected_type="${option_types[$choice]}"
+
+            if [ "$selected_type" = "tmux" ]; then
+                echo "Attaching to tmux session: $selected_option"
+                tmux attach-session -t "$selected_option"
+                return 0
+            elif [ "$selected_type" = "ssh" ]; then
+                clear
+                echo "Connecting to SSH host: $selected_option"
+                SKIP_TMUX=1 NO_TMUX=1 ssh "$selected_option"
+                return 0
+            fi
+        else
+            echo "Invalid selection. Please try again."
+        fi
+    done
+}
+
+# Launch tmux if not already in a session
+launch_tmux() {
+    # Skip tmux if SKIP_TMUX or NO_TMUX environment variable is set
+    if [ -n "$SKIP_TMUX" ] || [ -n "$NO_TMUX" ]; then
+        echo "Skipping tmux (SKIP_TMUX or NO_TMUX is set)"
+        return 0
+    fi
+
+    if [ -z "$TMUX" ]; then
+        session_selection
+    fi
+}
+
+# ========================================
+# SSH Host Management
+# ========================================
+
+# Parse known_hosts file and extract unique hostnames
+parse_known_hosts() {
+    local known_hosts_file="$HOME/.ssh/known_hosts"
+
+    # Check if known_hosts exists
+    if [ ! -f "$known_hosts_file" ]; then
+        echo "No known_hosts file found at $known_hosts_file"
+        return 1
+    fi
+
+    # Extract hostnames from known_hosts
+    # Handle various formats:
+    # - hostname ssh-rsa ...
+    # - [hostname]:port ssh-rsa ...
+    # - hostname,ip ssh-rsa ...
+    # Using sed/grep for BSD compatibility (macOS)
+    local hosts=$(cat "$known_hosts_file" | \
+        awk '{print $1}' | \
+        sed 's/,.*//' | \
+        sed 's/\[//g' | \
+        sed 's/\]:[0-9]*//g' | \
+        grep -v '^|' | \
+        sort -u)
+
+    echo "$hosts"
+}
+
+# Select and connect to an SSH host with a text-based menu
+ssh_host_selection() {
+    echo "========================================="
+    echo "SSH Host Selection"
+    echo "========================================="
+
+    # Get list of known hosts
+    local hosts=$(parse_known_hosts)
+
+    if [ -z "$hosts" ]; then
+        echo "No hosts found in ~/.ssh/known_hosts"
+        echo "Press any key to continue..."
+        read -n 1 -s -r
+        return 1
+    fi
+
+    # Display menu
+    echo "Available SSH hosts from ~/.ssh/known_hosts:"
+    echo "-----------------------------------------"
+
+    # Parse and display hosts with numbers
+    local host_list=()
+    local counter=0
+    while IFS= read -r host; do
+        host_list+=("$host")
+        echo "  [$counter] $host"
+        ((counter++))
+    done <<< "$hosts"
+
+    echo "  [m] Manual entry (enter hostname)"
+    echo "  [q] Quit without connecting"
+    echo "========================================="
+
+    # Prompt for selection
+    local choice
+    while true; do
+        read -p "Select a host (0-$((${#host_list[@]}-1)), m, or q): " choice
+
+        # Handle quit
+        if [[ "$choice" == "q" ]] || [[ "$choice" == "Q" ]]; then
+            echo "Exiting without connecting"
+            return 0
+        fi
+
+        # Handle manual entry
+        if [[ "$choice" == "m" ]] || [[ "$choice" == "M" ]]; then
+            read -p "Enter hostname or user@hostname: " manual_host
+            if [ -n "$manual_host" ]; then
+                echo "Connecting to $manual_host..."
+                SKIP_TMUX=1 NO_TMUX=1 ssh "$manual_host"
+                return 0
+            else
+                echo "No hostname entered"
+                continue
+            fi
+        fi
+
+        # Handle numeric selection
+        if [[ "$choice" =~ ^[0-9]+$ ]] && [ "$choice" -ge 0 ] && [ "$choice" -lt "${#host_list[@]}" ]; then
+            local selected_host="${host_list[$choice]}"
+            echo "Connecting to $selected_host..."
+            SKIP_TMUX=1 NO_TMUX=1 ssh "$selected_host"
+            return 0
+        else
+            echo "Invalid selection. Please try again."
+        fi
+    done
+}
+
+# Create an alias for quick access
+alias sshq='ssh_host_selection'
+
+# ========================================
+# macOS-specific Functions
+# ========================================
+
+# Function for macOS-specific operations
+mac_only_function() {
+    # Karabiner keyboard customization
+    if [ ! -d ~/.config/karabiner ]; then
+        mkdir -p ~/.config/karabiner
+    fi
+
+    defaults export com.lwouis.alt-tab-macos ~/devdir/env/Mac/Alt-Tab.defaults
+    defaults export Com.pilotmoon.scroll-reverser ~/devdir/env/Mac/Scroll-Reverser.defaults 
+
+    refresh_file "$HOME/.config/karabiner/karabiner.json" "$HOME/devdir/env/Mac/karabiner.json"
+
+    # Add VSCode command line tool to PATH
+    if [ -d "/Applications/Visual Studio Code.app/Contents/Resources/app/bin" ]; then
+        export PATH="/Applications/Visual Studio Code.app/Contents/Resources/app/bin:$PATH"
+    fi
+}
+
+# Only call the function on macOS (Darwin)
+if [[ "$(uname)" == "Darwin" ]]; then
+    mac_only_function
+
+    # Configure ls with color on macOS
+    export CLICOLOR=1
+    export LSCOLORS=GxFxCxDxBxegedabagaced
+    alias ls='ls -G'
+    alias ll='ls -alFG'
+    alias la='ls -AG'
+    alias l='ls -CFG'
+fi
+
+configure_terminal
+setup_editor_aliases
+launch_tmux
+
+# Using bash script to check updates and create tmux window if needed
+~/devdir/env/Linux/_check_devdir_updates.sh &
+
+# Configure difftool to use nvim for side-by-side diffs
+if command -v nvim &> /dev/null; then
+    git config --global diff.tool nvim
+    git config --global difftool.nvim.cmd 'nvim -d -c "wincmd l" -c "wincmd h" "$LOCAL" "$REMOTE" -c "set nofoldenable" -c "set diffopt+=iwhite,algorithm:histogram,filler"'
+    git config --global difftool.prompt false
+    git config --global alias.dt 'difftool'
+    echo "Git difftool configured to use nvim with side-by-side view"
+fi
+
+
+# Display system info with fastfetch if available
+if command -v fastfetch &> /dev/null; then
+    fastfetch --structure "Title:Separator:OS:Host:Kernel:Uptime:Shell:Display:CPU:GPU:Memory:Disk:LocalIp:Battery" --logo small --separator-string "─"
+fi
+
+# clear

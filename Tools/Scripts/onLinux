@@ -1,0 +1,231 @@
+#!/bin/bash
+
+set -euo pipefail
+
+# =============================================================================
+# onLinux - Launch Development Container
+# =============================================================================
+
+CONTAINER_NAME="chgray123/dev_sandbox"
+CONTAINER_TAG="latest"
+
+# Parse arguments
+PRIVILEGED="--privileged"
+EXTRA_VOLUMES=()
+UPDATE=false
+PORT_MAPPING=""
+RUN_MODE=false
+RUN_ARGS=()
+MOUNT_DEVDIR=true
+DRY_RUN=false
+VERBOSE=false
+MAP_USER=false
+
+
+show_help() {
+    cat << EOF
+Usage: onLinux [OPTIONS]
+
+Launch a development container with configurable options.
+
+OPTIONS:
+    --priv              Disable privileged mode (default: enabled)
+    --map SRC DEST      Mount additional volume from SRC to DEST
+    --map_user          Map current user's UID:GID to container
+    --update            Pull latest container image before running
+    --mkdocs            Use chgray123/doc_converter:latest container
+    --httpd             Use chgray123/httpd_sandbox:latest container
+    --port PORT         Specify port mapping (use with --httpd, e.g., --port 8080)
+    --no_dev_dir        Disable mounting ~/devdir
+    --run               Pass all remaining arguments to docker run
+    --verbose           Print the docker command before executing it
+    --dry-run           Print the docker command without executing it
+    -h, --help          Show this help message
+
+EXAMPLES:
+    onLinux
+        Launch container with default settings
+
+    onLinux --priv
+        Launch without privileged mode
+
+    onLinux --map ~/myproject /root/project
+        Launch with additional volume mount
+
+    onLinux --update
+        Pull latest image and launch container
+
+    onLinux --map ~/data /mnt/data --priv false
+        Combine multiple options
+
+    onLinux --httpd --port 8080
+        Launch httpd container with port mapping to 8080
+
+    onLinux --run ls -la /root
+        Run a specific command in the container
+
+DEFAULTS:
+    Container: ${CONTAINER_NAME}:${CONTAINER_TAG}
+    Privileged: enabled
+    Volumes: ~/devdir:/root/devdir, current directory:/data
+
+EOF
+}
+
+while [[ $# -gt 0 ]]; do
+    case $1 in
+        -h|--help)
+            show_help
+            exit 0
+            ;;
+        --priv)
+            PRIVILEGED="--privileged"
+            shift
+            ;;
+        --map)
+            if [[ -z "${2:-}" || -z "${3:-}" ]]; then
+                echo "Error: --map requires source and destination arguments"
+                exit 1
+            fi
+            EXTRA_VOLUMES+=("-v" "$2:$3")
+            shift 3
+            ;;
+        --map_user)
+            MAP_USER=true
+            shift
+            ;;
+        --update)
+            UPDATE=true
+            shift
+            ;;
+        --mkdocs)
+            CONTAINER_NAME="chgray123/doc_converter"
+            CONTAINER_TAG="latest"
+            PORT_MAPPING="-p 8000:8000"
+            shift
+            ;;
+        --httpd)
+            CONTAINER_NAME="chgray123/utility.container.httpd"
+            CONTAINER_TAG="latest"
+            EXTRA_VOLUMES+=("-v" "$(pwd):/usr/share/nginx/html")
+            PORT_MAPPING="-p 8080:80"
+            shift
+            ;;
+        --port)
+            if [[ -z "${2:-}" || ! "${2}" =~ ^[0-9]+$ ]]; then
+                echo "Error: --port requires a valid port number"
+                exit 1
+            fi
+            PORT_MAPPING="-p ${2}:80"
+            shift 2
+            ;;
+        --no_dev_dir)
+            MOUNT_DEVDIR=false
+            shift
+            ;;
+        --run)
+            RUN_MODE=true
+            shift
+            RUN_ARGS=("$@")
+            break
+            ;;
+        --verbose)
+            VERBOSE=true
+            shift
+            ;;
+        --dry-run)
+            DRY_RUN=true
+            shift
+            ;;
+        *)
+            echo "Unknown option: $1"
+            echo "Use --help for usage information"
+            exit 1
+            ;;
+    esac
+done
+
+
+# Pull latest image if requested
+if [[ "$UPDATE" == true ]]; then
+    echo "Pulling latest image..."
+    docker pull "${CONTAINER_NAME}:${CONTAINER_TAG}"
+    exit 0
+fi
+
+
+# Determine if we should allocate a TTY and handle stdin redirection
+TTY_FLAG="-i"
+if [ -t 1 ]; then
+    TTY_FLAG="-it"
+fi
+
+# Set user mapping if requested
+USER_MAPPING=""
+if [[ "$MAP_USER" == true ]]; then
+    # Preserve the current user's UID and GID
+    CURRENT_UID=$(id -u)
+    CURRENT_GID=$(id -g)
+    USER_MAPPING="--user ${CURRENT_UID}:${CURRENT_GID}"
+    echo "User mapping enabled - using UID:GID ${CURRENT_UID}:${CURRENT_GID}"
+fi
+
+# Build the base docker command
+DOCKER_CMD=(docker run --rm $TTY_FLAG $PRIVILEGED $USER_MAPPING $PORT_MAPPING)
+
+# Add devdir mount if enabled
+if [[ "$MOUNT_DEVDIR" == true ]]; then
+    DOCKER_CMD+=(-v ~/devdir:/root/devdir)
+fi
+
+DOCKER_CMD+=(-v "$(pwd)":/data
+    ${EXTRA_VOLUMES[@]+"${EXTRA_VOLUMES[@]}"}
+    "${CONTAINER_NAME}:${CONTAINER_TAG}")
+
+# Add run arguments if in run mode
+if [[ "$RUN_MODE" == true ]]; then
+    DOCKER_CMD+=("${RUN_ARGS[@]}")
+fi
+
+# Display port mapping information if configured
+if [[ -n "$PORT_MAPPING" ]]; then
+    # Extract port numbers from PORT_MAPPING (format: -p HOST:CONTAINER)
+    if [[ "$PORT_MAPPING" =~ -p[[:space:]]+([0-9]+):([0-9]+) ]]; then
+        HOST_PORT="${BASH_REMATCH[1]}"
+        CONTAINER_PORT="${BASH_REMATCH[2]}"
+        echo "=============================================="
+        echo "  PORT MAPPING:"
+        echo "  Host Port:      $HOST_PORT"
+        echo "  Container Port: $CONTAINER_PORT"
+        echo "  Access via:     http://localhost:$HOST_PORT"
+        echo "=============================================="
+    fi
+fi
+
+# Verbose mode: print the command in a clean format
+if [[ "$VERBOSE" == true ]]; then
+    echo "=============================================="
+    echo "  DOCKER COMMAND:"
+    echo "=============================================="
+    printf "docker run"
+    for arg in "${DOCKER_CMD[@]:2}"; do
+        printf " \\\\\n  %s" "$arg"
+    done
+    printf "\n"
+    echo "=============================================="
+    echo ""
+fi
+
+# Dry-run mode: print the command without executing
+if [[ "$DRY_RUN" == true ]]; then
+    echo "Dry-run mode - would execute:"
+    echo "${DOCKER_CMD[@]}"
+    exit 0
+fi
+
+# When script is piped, redirect /dev/tty to docker so it can be interactive
+if [ ! -t 0 ] && [ -t 1 ]; then
+    "${DOCKER_CMD[@]}" < /dev/tty
+else
+    "${DOCKER_CMD[@]}"
+fi

@@ -1,0 +1,25 @@
+# Much taken from https://github.com/dockur/samba/blob/master/compose.yml
+services:
+  smb:
+    profiles: ["smb"]
+    build:
+      context: .
+      dockerfile: Dockerfile.smb
+    container_name: CHRIS_NAS
+    ports:
+      - "445:445"
+    volumes:
+      - .:/Data:ro
+    restart: unless-stopped
+
+  sshd:
+    profiles: ["sshd"]
+    build:
+      context: .
+      dockerfile: Dockerfile.sshd
+    container_name: CHRIS_SSHD
+    ports:
+      - "22:22"
+    volumes:
+      - .:/Data:ro
+    restart: unless-stopped

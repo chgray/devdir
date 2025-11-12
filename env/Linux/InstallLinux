@@ -1,0 +1,587 @@
+#!/bin/bash
+
+# Script to install and configure Linux development environment for Ubuntu and Fedora
+
+# Parse command line arguments
+DISTRO=""
+SIGNAL_FLAG=false
+DOTNET_FLAG=false
+PKGS_FULL_CONSOLE_FLAG=false
+PKGS_SHELL_FLAG=false
+PKGS_DEV_FLAG=false
+STARSHIP_FLAG=false
+LAZYGIT_FLAG=false
+TAILSCALE_FLAG=false
+CLAUDE_FLAG=false
+GHOSTTY_FLAG=false
+VSCODE_FLAG=false
+BEYONDCOMPARE_FLAG=false
+PKGS_FULL_GRAPHICAL_FLAG=false
+BAZEL_FLAG=false
+
+while [[ $# -gt 0 ]]; do
+    case $1 in
+        --ubuntu)
+            if [ -n "$DISTRO" ]; then
+                echo "Error: Cannot specify both --ubuntu and --fedora"
+                exit 1
+            fi
+            DISTRO="ubuntu"
+            shift
+            ;;
+        --fedora)
+            if [ -n "$DISTRO" ]; then
+                echo "Error: Cannot specify both --ubuntu and --fedora"
+                exit 1
+            fi
+            DISTRO="fedora"
+            shift
+            ;;
+        --full_dev)
+            SIGNAL_FLAG=true
+            TAILSCALE_FLAG=true
+            VSCODE_FLAG=true
+            STARSHIP_FLAG=true
+            DOTNET_FLAG=true
+            BEYONDCOMPARE_FLAG=true
+            PKGS_FULL_CONSOLE_FLAG=true
+            PKGS_DEV_FLAG=true
+            PKGS_SHELL_FLAG=true
+            LAZYGIT_FLAG=true
+            BAZEL_FLAG=true
+            shift
+            ;;
+        --claude)
+            CLAUDE_FLAG=true
+            shift
+            ;;
+        --signal)
+            SIGNAL_FLAG=true
+            shift
+            ;;
+        --dotnet)
+            DOTNET_FLAG=true
+            shift
+            ;;
+        --pkgs_full_console)
+            PKGS_FULL_CONSOLE_FLAG=true
+            PKGS_DEV_FLAG=true
+            PKGS_SHELL_FLAG=true
+            shift
+            ;;
+        --pkgs_full_graphical)
+            PKGS_FULL_GRAPHICAL_FLAG=true
+            GHOSTTY_FLAG=true
+            SIGNAL_INSTALLED=true
+            BEYONDCOMPARE_FLAG=true
+            VSCODE_FLAG=true
+            shift
+            ;;
+        --pkgs_shell)
+            PKGS_SHELL_FLAG=true
+            shift
+            ;;
+        --pkgs_dev)
+            PKGS_SHELL_FLAG=true
+            PKGS_DEV_FLAG=true
+            CLAUDE_FLAG=true
+            LAZYGIT_FLAG=true
+            STARSHIP_FLAG=true
+            shift
+            ;;
+        --starship)
+            STARSHIP_FLAG=true
+            shift
+            ;;
+        --lazygit)
+            LAZYGIT_FLAG=true
+            shift
+            ;;
+        --tailscale)
+            TAILSCALE_FLAG=true
+            shift
+            ;;
+        --ghostty)
+            GHOSTTY_FLAG=true
+            shift
+            ;;
+        --VSCode)
+            VSCODE_FLAG=true
+            shift
+            ;;
+        --beyondcompare)
+            BEYONDCOMPARE_FLAG=true
+            shift
+            ;;
+        --bazel)
+            BAZEL_FLAG=true
+            shift
+            ;;
+        -h|--help|-\?|--\?)
+            echo "Usage: $0 --ubuntu|--fedora [OPTIONS]"
+            echo ""
+            echo "Install and configure Linux development environment"
+            echo ""
+            echo "Required:"
+            echo "  --ubuntu          Configure for Ubuntu distribution"
+            echo "  --fedora          Configure for Fedora distribution"
+            echo ""
+            echo "Options:"
+            echo "  -h, --help, -?    Show this help message and exit"
+            echo "  --full_dev        Install full_dev set (Signal, Tailscale, Ghostty, VSCode)"
+            echo "  --claude          Install Claude (Fedora only)"
+            echo "  --signal          Install Signal Desktop application"
+            echo "  --dotnet          Install .NET SDK and tools"
+            echo "  --pkgs_full_console  Install full console packages (includes shell and dev packages)"
+            echo "  --pkgs_full_graphical  Install graphical applications (meld, prusa-slicer, openscad, gimp, inkscape, wireshark, freecad, libreoffice, zen)"
+            echo "  --pkgs_shell      Install minimal development packages (nano, tmux, curl)"
+            echo "  --pkgs_dev        Install developer packages (python, vim, putty, net-tools, mosh)"
+            echo "  --starship        Install Starship prompt"
+            echo "  --lazygit         Install LazyGit terminal UI for Git"
+            echo "  --tailscale       Install Tailscale VPN"
+            echo "  --ghostty         Install Ghostty terminal emulator (Fedora only)"
+            echo "  --VSCode          Install Visual Studio Code (Fedora only)"
+            echo "  --beyondcompare   Install Beyond Compare"
+            echo "  --bazel           Install Bazel build system"
+            exit 0
+            ;;
+        *)
+            # Unknown option
+            shift
+            ;;
+    esac
+done
+
+# Check if distro was specified
+if [ -z "$DISTRO" ]; then
+    echo "Error: You must specify either --ubuntu or --fedora"
+    echo "Run $0 --help for usage information"
+    exit 1
+fi
+
+echo "Starting $DISTRO environment setup..."
+echo "Data label: $DATA_LABEL"
+
+# Check if --pkgs_shell flag was set
+if [ "$PKGS_SHELL_FLAG" = true ]; then
+    echo "Installing minimal development packages..."
+
+    if [ "$DISTRO" = "ubuntu" ]; then
+        # Update package repositories for Ubuntu
+        sudo apt update
+
+        # Install minimal packages (nano, tmux, curl)
+        sudo apt-get install -y \
+            curl \
+            git \
+            mosh \
+            nano \
+            neovim \
+            tmux \
+            zip \
+	    procps-ng
+    elif [ "$DISTRO" = "fedora" ]; then
+        # Update package repositories for Fedora
+        sudo dnf check-update
+
+        # Install minimal packages (nano, tmux, curl)
+        sudo dnf install -y \
+            bind-utils \
+            curl \
+            git \
+            mercurial \
+            mosh \
+            nano \
+            neovim \
+            tmux \
+            zip \
+	    procps-ng
+    fi
+fi
+
+# Check if --pkgs_dev flag was set
+if [ "$PKGS_DEV_FLAG" = true ]; then
+    echo "Installing developer packages..."
+
+    if [ "$DISTRO" = "ubuntu" ]; then
+        # Update package repositories for Ubuntu
+        sudo apt update
+
+        # Install developer packages
+        sudo apt-get install -y \
+            autoconf \
+            autotools-dev \
+            bless \
+            build-essential \
+            clang \
+            cmake \
+            gdb \
+            git-delta \
+            graphviz \
+            imhex \
+            libglib2.0-dev \
+            net-tools \
+	        netcat \
+            pandoc \
+            putty-tools \
+            python3-venv \
+            tig \
+            weechat
+
+    elif [ "$DISTRO" = "fedora" ]; then
+        # Update package repositories for Fedora
+        sudo dnf check-update
+
+        # Install developer packages
+        sudo dnf install -y \
+            autoconf \
+            automake \
+            bless \
+            clang \
+            cmake \
+            gcc \
+            gcc-c++ \
+            gdb \
+            git-delta \
+            glib2-devel \
+            glib2-static \
+            libstdc++-static \
+            glibc-static \
+            graphviz \
+            imhex \
+            make \
+            net-tools \
+            netcat \
+            pandoc \
+            putty \
+            python3-virtualenv \
+            tig \
+            weechat
+    fi
+fi
+
+# Check if --pkgs_full_console flag was set
+if [ "$PKGS_FULL_CONSOLE_FLAG" = true ]; then
+    echo "Installing full console packages..."
+
+    if [ "$DISTRO" = "ubuntu" ]; then
+        # Update package repositories for Ubuntu
+        sudo apt update
+
+        # Install all packages via apt-get (sorted alphabetically)
+        sudo apt-get install -y \
+            baobab \
+            bat \
+            bpfcc-tools \
+            fastfetch \
+            htop \
+            neofetch \
+            network-manager \
+            ntp \
+            podman \
+            rdiff-backup \
+            xclip
+    elif [ "$DISTRO" = "fedora" ]; then
+        # Update package repositories for Fedora
+        sudo dnf check-update
+
+        # Install all packages via dnf (sorted alphabetically)
+        sudo dnf install -y \
+            baobab \
+            bat \
+            bcc-tools \
+            chrony \
+            fastfetch \
+            htop \
+            NetworkManager \
+            podman \
+            rdiff-backup \
+            xclip
+    fi
+fi
+
+# Check if --pkgs_full_graphical flag was set
+if [ "$PKGS_FULL_GRAPHICAL_FLAG" = true ]; then
+    echo "Installing full graphical packages..."
+
+    if [ "$DISTRO" = "ubuntu" ]; then
+        # Update package repositories for Ubuntu
+        sudo apt update
+
+        # Install graphical packages via apt-get (sorted alphabetically)
+        sudo apt-get install -y \
+            freecad \
+            gimp \
+            inkscape \
+            libreoffice \
+            meld \
+            openscad \
+            qownnotes \
+            wireshark
+
+        # Install PrusaSlicer - check if already installed
+        if ! command -v prusa-slicer &> /dev/null; then
+            echo "Installing PrusaSlicer..."
+            # PrusaSlicer may need to be installed via AppImage or snap
+            sudo snap install prusa-slicer || {
+                echo "PrusaSlicer snap not found, trying AppImage method..."
+                wget -O ~/PrusaSlicer.AppImage https://github.com/prusa3d/PrusaSlicer/releases/latest/download/PrusaSlicer-version-linux-x64.AppImage
+                chmod +x ~/PrusaSlicer.AppImage
+                echo "PrusaSlicer AppImage downloaded to ~/PrusaSlicer.AppImage"
+            }
+        fi
+
+
+    elif [ "$DISTRO" = "fedora" ]; then
+        # Update package repositories for Fedora
+        sudo dnf check-update
+
+        # Install graphical packages via dnf (sorted alphabetically)
+        sudo dnf install -y \
+            gimp \
+            inkscape \
+            libreoffice \
+            meld \
+            openscad \
+            qownnotes \
+            wireshark
+
+        # Install PrusaSlicer - check if already installed
+        if ! command -v prusa-slicer &> /dev/null; then
+            echo "Installing PrusaSlicer..."
+            # Try to install via dnf first
+            sudo dnf install -y prusa-slicer || {
+                echo "PrusaSlicer not found in repositories, trying AppImage method..."
+                wget -O ~/PrusaSlicer.AppImage https://github.com/prusa3d/PrusaSlicer/releases/latest/download/PrusaSlicer-version-linux-x64.AppImage
+                chmod +x ~/PrusaSlicer.AppImage
+                echo "PrusaSlicer AppImage downloaded to ~/PrusaSlicer.AppImage"
+            }
+        fi
+    fi
+fi
+
+# Check if --lazygit flag was set
+if [ "$LAZYGIT_FLAG" = true ]; then
+    echo "Installing LazyGit..."
+    LAZYGIT_VERSION=$(curl -s "https://api.github.com/repos/jesseduffield/lazygit/releases/latest" | \grep -Po '"tag_name": *"v\K[^"]*')
+    curl -Lo lazygit.tar.gz "https://github.com/jesseduffield/lazygit/releases/download/v${LAZYGIT_VERSION}/lazygit_${LAZYGIT_VERSION}_Linux_x86_64.tar.gz"
+    tar xf lazygit.tar.gz lazygit
+    sudo install lazygit -D -t /usr/local/bin/
+fi
+
+# Check if --starship flag was set
+if [ "$STARSHIP_FLAG" = true ]; then
+    echo "Installing Starship prompt..."
+    curl -sS https://starship.rs/install.sh | sh
+fi
+
+# Check if --tailscale flag was set
+if [ "$TAILSCALE_FLAG" = true ]; then
+    if command -v tailscale &> /dev/null; then
+        echo "Tailscale is already installed."
+    else
+        echo "Installing Tailscale VPN..."
+        curl -fsSL https://tailscale.com/install.sh | sh
+        echo "Tailscale installed. Run 'sudo tailscale up' to connect."
+    fi
+fi
+
+# Check if --ghostty flag was set (Fedora only)
+if [ "$GHOSTTY_FLAG" = true ] && [ "$DISTRO" = "fedora" ]; then
+    if command -v ghostty &> /dev/null; then
+        echo "Ghostty terminal emulator is already installed."
+    else
+        echo "Building Ghostty terminal emulator from source..."
+
+        # Install build dependencies
+        echo "Installing build dependencies..."
+        sudo dnf install gtk4-devel gtk4-layer-shell-devel zig libadwaita-devel blueprint-compiler gettext
+
+        # Create temporary build directory
+        set -e
+        BUILD_DIR=$(mktemp -d)
+        cd "$BUILD_DIR"
+
+        # Clone Ghostty repository
+        echo "Cloning Ghostty repository..."
+        git clone https://github.com/ghostty-org/ghostty.git
+
+        cd ghostty
+        git checkout v1.2.0
+
+        # Build + /Install Ghostty
+        echo "Installing Ghostty..."
+        zig build -p $HOME/.local -Doptimize=ReleaseFast
+
+        mkdir -p "${HOME}/.local/share/applications"
+        OUTPUT_FILE="${HOME}/.local/share/applications/com.mitchellh.ghostty.desktop"
+        echo "[Desktop Entry]" > $OUTPUT_FILE
+        echo "Name=Ghostty" >> $OUTPUT_FILE
+        echo "Type=Application" >> $OUTPUT_FILE
+        echo "Comment=A terminal emulator" >> $OUTPUT_FILE
+        echo "Exec=${HOME}/.local/bin/ghostty" >> $OUTPUT_FILE
+        echo "Icon=com.mitchellh.ghostty" >> $OUTPUT_FILE
+        echo "Categories=System;TerminalEmulator;" >> $OUTPUT_FILE
+        echo "Keywords=terminal;tty;pty;" >> $OUTPUT_FILE
+        echo "StartupNotify=true" >> $OUTPUT_FILE
+        echo "Terminal=false" >> $OUTPUT_FILE
+        echo "Actions=new-window;" >> $OUTPUT_FILE
+        echo "X-GNOME-UsesNotifications=true" >> $OUTPUT_FILE
+        echo "X-TerminalArgExec=-e" >> $OUTPUT_FILE
+        echo "X-TerminalArgTitle=--title=" >> $OUTPUT_FILE
+        echo "X-TerminalArgAppId=--class=" >> $OUTPUT_FILE
+        echo "X-TerminalArgDir=--working-directory=" >> $OUTPUT_FILE
+        echo "X-TerminalArgHold=--wait-after-command" >> $OUTPUT_FILE
+
+        echo "[Desktop Action new-window]" >> $OUTPUT_FILE
+        echo "Name=New Window" >> $OUTPUT_FILE
+        echo "Exec=${HOME}/.local/bin/ghostty" >> $OUTPUT_FILE
+        chmod +x $OUTPUT_FILE
+
+        echo "Ghostty terminal emulator built and installed successfully!"
+    fi
+elif [ "$GHOSTTY_FLAG" = true ] && [ "$DISTRO" = "ubuntu" ]; then
+    echo "Warning: Ghostty installation is only supported on Fedora"
+fi
+
+# Check if --VSCode flag was set (Fedora only)
+if [ "$VSCODE_FLAG" = true ] && [ "$DISTRO" = "fedora" ]; then
+    if command -v code &> /dev/null; then
+        echo "Visual Studio Code is already installed."
+    else
+        echo "Installing Visual Studio Code..."
+
+        # Import the Microsoft GPG key
+        sudo rpm --import https://packages.microsoft.com/keys/microsoft.asc
+
+        # Add the VSCode repository
+        echo -e "[code]\nname=Visual Studio Code\nbaseurl=https://packages.microsoft.com/yumrepos/vscode\nenabled=1\ngpgcheck=1\ngpgkey=https://packages.microsoft.com/keys/microsoft.asc" | sudo tee /etc/yum.repos.d/vscode.repo > /dev/null
+
+        # Update package cache and install VSCode
+        sudo dnf check-update
+        sudo dnf install -y code
+
+        echo "Visual Studio Code installed successfully!"
+    fi
+elif [ "$VSCODE_FLAG" = true ] && [ "$DISTRO" = "ubuntu" ]; then
+    echo "Warning: VSCode installation via this script is only supported on Fedora"
+fi
+
+# Check if --dotnet flag was set
+if [ "$DOTNET_FLAG" = true ]; then
+    # Install .NET SDK using the install script
+    wget https://dot.net/v1/dotnet-install.sh
+    chmod +x ./dotnet-install.sh
+    ./dotnet-install.sh -c Current
+    ./dotnet-install.sh -c LTS
+    ./dotnet-install.sh --channel 8.0
+
+    # Configure .NET environment variables
+    export DOTNET_ROOT=$HOME/.dotnet
+    export PATH=$PATH:$DOTNET_ROOT
+    export PATH=$PATH:$DOTNET_ROOT/tools
+
+    # Install .NET global tools
+    dotnet tool install --global PowerShell
+    dotnet tool install --global git-credential-manager
+fi
+
+# Check if --signal flag was set
+if [ "$SIGNAL_FLAG" = true ]; then
+    SIGNAL_INSTALLED=false
+
+    if [ "$DISTRO" = "ubuntu" ]; then
+        # Check if Signal is installed via apt
+        if dpkg -l | grep -q signal-desktop; then
+            SIGNAL_INSTALLED=true
+        fi
+    elif [ "$DISTRO" = "fedora" ]; then
+        # Check if Signal is installed via flatpak
+        if flatpak list | grep -q org.signal.Signal; then
+            SIGNAL_INSTALLED=true
+        fi
+    fi
+
+    if [ "$SIGNAL_INSTALLED" = true ]; then
+        echo "Signal Desktop is already installed."
+    else
+        echo "Installing Signal Desktop..."
+        if [ "$DISTRO" = "ubuntu" ]; then
+            # 1. Install our official public software signing key:
+            wget -O- https://updates.signal.org/desktop/apt/keys.asc | gpg --dearmor > signal-desktop-keyring.gpg
+            cat signal-desktop-keyring.gpg | sudo tee /usr/share/keyrings/signal-desktop-keyring.gpg > /dev/null
+
+            # 2. Add our repository to your list of repositories:
+            wget -O signal-desktop.sources https://updates.signal.org/static/desktop/apt/signal-desktop.sources
+            cat signal-desktop.sources | sudo tee /etc/apt/sources.list.d/signal-desktop.sources > /dev/null
+
+            # 3. Update your package database and install Signal:
+            sudo apt update && sudo apt install -y signal-desktop
+        elif [ "$DISTRO" = "fedora" ]; then
+            # Signal provides a Flatpak which is the recommended way for Fedora
+            sudo dnf install -y flatpak
+            sudo flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+            sudo flatpak install -y flathub org.signal.Signal
+        fi
+    fi
+fi
+
+# Check if --claude flag was set (Fedora only)
+if [ "$CLAUDE_FLAG" = true ]; then
+    echo "Installing Claude..."
+    curl -fsSL https://claude.ai/install.sh | bash
+fi
+
+# Check if --beyondcompare flag was set
+if [ "$BEYONDCOMPARE_FLAG" = true ]; then
+    echo "Installing Beyond Compare..."
+    if [ "$DISTRO" = "ubuntu" ]; then
+        # Download and install Beyond Compare for Ubuntu
+        wget https://www.scootersoftware.com/bcompare-4.4.7.28397_amd64.deb
+        sudo apt install -y ./bcompare-4.4.7.28397_amd64.deb
+        rm bcompare-4.4.7.28397_amd64.deb
+    elif [ "$DISTRO" = "fedora" ]; then
+        # Download and install Beyond Compare for Fedora
+        wget https://www.scootersoftware.com/bcompare-4.4.7.28397.x86_64.rpm
+        sudo rpm --import https://www.scootersoftware.com/RPM-GPG-KEY-scootersoftware
+        sudo yum install -y ./bcompare-4.4.7.28397.x86_64.rpm
+        rm bcompare-4.4.7.28397.x86_64.rpm
+    fi
+    echo "Beyond Compare installed successfully!"
+fi
+
+# Check if --bazel flag was set
+if [ "$BAZEL_FLAG" = true ]; then
+    if command -v bazel &> /dev/null; then
+        echo "Bazel is already installed."
+    else
+        echo "Installing Bazel build system..."
+
+        # Detect architecture
+        ARCH=$(uname -m)
+        case $ARCH in
+            x86_64)
+                BAZEL_ARCH="amd64"
+                ;;
+            aarch64|arm64)
+                BAZEL_ARCH="arm64"
+                ;;
+            *)
+                echo "Unsupported architecture: $ARCH"
+                exit 1
+                ;;
+        esac
+
+        # Create ~/.local/bin if it doesn't exist
+        mkdir -p ~/.local/bin
+
+        # Install Bazelisk (recommended Bazel launcher) to user directory
+        echo "Installing Bazelisk for $ARCH architecture to ~/.local/bin..."
+        wget -O ~/.local/bin/bazel https://github.com/bazelbuild/bazelisk/releases/latest/download/bazelisk-linux-${BAZEL_ARCH}
+        chmod +x ~/.local/bin/bazel
+
+        echo "Bazel (via Bazelisk) installed successfully to ~/.local/bin/bazel"
+    fi
+fi
+
+echo "$DISTRO environment setup complete!"

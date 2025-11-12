@@ -1,0 +1,81 @@
+FROM fedora:latest
+LABEL maintainer chgray@gmail.com
+
+# Set timezone and locale environment variables
+ENV TZ=America/Los_Angeles
+ENV LANG en_US.UTF-8
+ENV LANGUAGE en_US:en
+ENV LC_ALL en_US.UTF-8
+
+# Install basic utilities and configure timezone
+RUN ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && echo $TZ > /etc/timezone \
+    && dnf install -y \
+    sudo \
+    python3-pip \
+    nss-devel \
+    npm \
+    wget \
+    yarn
+
+# Install GUI# Install development tools
+RUN dnf install -y \
+    cmake \
+    cabal-install \
+    git \
+    dos2unix \
+    python3-matplotlib \
+    gnuplot \
+    podman \
+    tmux
+
+# Install LaTeX packages
+RUN dnf install -y \
+    texlive-scheme-basic \
+    texlive-latex \
+    texlive-latex-fonts \
+    texlive-collection-latexextra
+
+# Configure locale
+RUN dnf install -y glibc-locale-source glibc-langpack-en \
+    && localedef -i en_US -f UTF-8 en_US.UTF-8
+
+# Install Node Version Manager
+RUN wget -qO- https://raw.githubusercontent.com/nvm-sh/nvm/v0.37.2/install.sh | bash
+
+# Install Pandoc based on architecture
+RUN if [ "$(uname -m)" = "x86_64" ]; then \
+        wget https://github.com/jgm/pandoc/releases/download/3.3/pandoc-3.3-linux-amd64.tar.gz; \
+        tar xvzf pandoc-3.3-linux-amd64.tar.gz --strip-components 1 -C /usr/local; \
+    elif [ "$(uname -m)" = "aarch64" ]; then \
+        wget https://github.com/jgm/pandoc/releases/download/3.3/pandoc-3.3-linux-arm64.tar.gz; \
+        tar xvzf pandoc-3.3-linux-arm64.tar.gz --strip-components 1 -C /usr/local; \
+    fi
+
+# Install .NET SDK
+#RUN wget https://dot.net/v1/dotnet-install.sh \
+#    && chmod +x ./dotnet-install.sh \
+#    && ./dotnet-install.sh -c Current \
+#    && ./dotnet-install.sh -c LTS \
+#    && ./dotnet-install.sh --channel 7.0 \
+#    && ./dotnet-install.sh --channel 8.0
+
+# Configure .NET environment
+#ENV DOTNET_ROOT=/root/.dotnet
+#ENV PATH=$PATH:$DOTNET_ROOT:$DOTNET_ROOT/tools
+
+# Set up Python virtual environment directory
+RUN mkdir /env \
+    && python3 -m venv /env
+
+# Install PDF conversion tools
+RUN pip install pandoc-latex-unlisted \
+    && dnf install -y wkhtmltopdf
+
+RUN source /env/bin/activate &\
+    pip install mkdocs mkdocs-mermaid2-plugin mkdocs-material mkdocs-minify-plugin mkdocs-include-markdown-plugin mkdocs-macros-plugin mkdocs-video mkdocs-redirects
+
+# Set Qt platform for headless rendering
+ENV QT_QPA_PLATFORM=offscreen
+ENV CDOCS_FILTER=1
+
+WORKDIR /data

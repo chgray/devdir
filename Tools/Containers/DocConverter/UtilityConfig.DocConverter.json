@@ -1,0 +1,7 @@
+{
+  "name": "chgray123/doc_converter",
+  "dockerfile": "Dockerfile.DocConverter",
+  "description": "Documentation converter container with MkDocs, Pandoc, LaTeX, and various document conversion tools",
+  "tag": "latest",
+  "copyOperations": []
+}

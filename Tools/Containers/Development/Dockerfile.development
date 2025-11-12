@@ -1,0 +1,27 @@
+FROM fedora:latest
+
+# Create build scripts directory
+RUN mkdir -p /build_scripts
+
+# Copy all files from _tmp to /build_scripts in the container (dereference symlinks)
+COPY --link=false _tmp/ /build_scripts/
+
+# Set working directory
+WORKDIR /root
+
+# Update system
+RUN dnf update -y && dnf clean all
+
+# Copy hidden files to /root
+COPY --link=false _tmp/.profile /root/.profile
+COPY --link=false _tmp/.bashrc /root/.bashrc
+
+# Run InstallLinux script with fedora and full console packages
+RUN chmod +x /build_scripts/InstallLinux
+RUN /build_scripts/InstallLinux --fedora --pkgs_full_console
+
+# Run bash, just so it kicks off a git clone as part of .bashrc
+#RUN bash -c /root/devdir/env/Linux/devdir
+RUN git clone https://github.com/chgray/nvim.git /root/.config/nvim
+# Set working directory
+WORKDIR /data

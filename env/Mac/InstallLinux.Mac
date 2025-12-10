@@ -1,0 +1,318 @@
+#!/bin/bash
+
+# Script to install and configure Mac development environment using Homebrew
+
+# Parse command line arguments
+SIGNAL_FLAG=false
+DOTNET_FLAG=false
+PKGS_FULL_CONSOLE_FLAG=false
+PKGS_SHELL_FLAG=false
+PKGS_DEV_FLAG=false
+STARSHIP_FLAG=false
+LAZYGIT_FLAG=false
+TAILSCALE_FLAG=false
+CLAUDE_FLAG=false
+GHOSTTY_FLAG=false
+VSCODE_FLAG=false
+BEYONDCOMPARE_FLAG=false
+PKGS_FULL_GRAPHICAL_FLAG=false
+
+while [[ $# -gt 0 ]]; do
+    case $1 in
+        --full_dev)
+            SIGNAL_FLAG=true
+            TAILSCALE_FLAG=true
+            VSCODE_FLAG=true
+            STARSHIP_FLAG=true
+            DOTNET_FLAG=true
+            BEYONDCOMPARE_FLAG=true
+            PKGS_FULL_CONSOLE_FLAG=true
+            PKGS_DEV_FLAG=true
+            PKGS_SHELL_FLAG=true
+            LAZYGIT_FLAG=true
+            shift
+            ;;
+        --claude)
+            CLAUDE_FLAG=true
+            shift
+            ;;
+        --signal)
+            SIGNAL_FLAG=true
+            shift
+            ;;
+        --dotnet)
+            DOTNET_FLAG=true
+            shift
+            ;;
+        --pkgs_full_console)
+            PKGS_FULL_CONSOLE_FLAG=true
+            PKGS_DEV_FLAG=true
+            PKGS_SHELL_FLAG=true
+            shift
+            ;;
+        --pkgs_full_graphical)
+            PKGS_FULL_GRAPHICAL_FLAG=true
+            GHOSTTY_FLAG=true
+            SIGNAL_FLAG=true
+            BEYONDCOMPARE_FLAG=true
+            VSCODE_FLAG=true
+            shift
+            ;;
+        --pkgs_shell)
+            PKGS_SHELL_FLAG=true
+            shift
+            ;;
+        --pkgs_dev)
+            PKGS_SHELL_FLAG=true
+            PKGS_DEV_FLAG=true
+            CLAUDE_FLAG=true
+            LAZYGIT_FLAG=true
+            STARSHIP_FLAG=true
+            shift
+            ;;
+        --starship)
+            STARSHIP_FLAG=true
+            shift
+            ;;
+        --lazygit)
+            LAZYGIT_FLAG=true
+            shift
+            ;;
+        --tailscale)
+            TAILSCALE_FLAG=true
+            shift
+            ;;
+        --ghostty)
+            GHOSTTY_FLAG=true
+            shift
+            ;;
+        --VSCode)
+            VSCODE_FLAG=true
+            shift
+            ;;
+        --beyondcompare)
+            BEYONDCOMPARE_FLAG=true
+            shift
+            ;;
+        -h|--help|-\?|--\?)
+            echo "Usage: $0 [OPTIONS]"
+            echo ""
+            echo "Install and configure Mac development environment using Homebrew"
+            echo ""
+            echo "Options:"
+            echo "  -h, --help, -?    Show this help message and exit"
+            echo "  --full_dev        Install full dev set (Signal, Tailscale, Ghostty, VSCode, dotnet, console and dev packages)"
+            echo "  --claude          Install Claude CLI"
+            echo "  --signal          Install Signal Desktop application"
+            echo "  --dotnet          Install .NET SDK and tools"
+            echo "  --pkgs_full_console  Install full console packages (includes shell and dev packages)"
+            echo "  --pkgs_full_graphical  Install graphical applications (meld, openscad, gimp, freecad, libreoffice)"
+            echo "  --pkgs_shell      Install minimal development packages (nano, tmux, curl, git, mosh)"
+            echo "  --pkgs_dev        Install developer packages (python, vim, putty, net-tools)"
+            echo "  --starship        Install Starship prompt"
+            echo "  --lazygit         Install LazyGit terminal UI for Git"
+            echo "  --tailscale       Install Tailscale VPN"
+            echo "  --ghostty         Install Ghostty terminal emulator"
+            echo "  --VSCode          Install Visual Studio Code"
+            echo "  --beyondcompare   Install Beyond Compare"
+            exit 0
+            ;;
+        *)
+            # Unknown option
+            shift
+            ;;
+    esac
+done
+
+echo "Starting Mac environment setup..."
+
+# Ensure Homebrew is installed
+if ! command -v brew &> /dev/null; then
+    echo "Error: Homebrew is not installed. Please install Homebrew first:"
+    echo '/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"'
+    exit 1
+fi
+
+# Update Homebrew
+echo "Updating Homebrew..."
+brew update
+
+# Check if --pkgs_shell flag was set
+if [ "$PKGS_SHELL_FLAG" = true ]; then
+    echo "Installing minimal development packages..."
+
+    brew install \
+        curl \
+        git \
+        mosh \
+        nano \
+        neovim \
+        tmux \
+        wget \
+        zip
+fi
+
+# Check if --pkgs_dev flag was set
+if [ "$PKGS_DEV_FLAG" = true ]; then
+    echo "Installing developer packages..."
+
+    brew install \
+        autoconf \
+        automake \
+        cmake \
+        gdb \
+        graphviz \
+        imhex \
+        mercurial \
+        pandoc \
+        putty \
+        python@3.11 \
+        python@3.13
+fi
+
+# Check if --pkgs_full_console flag was set
+if [ "$PKGS_FULL_CONSOLE_FLAG" = true ]; then
+    echo "Installing full console packages..."
+
+    brew install \
+        bat \
+        fastfetch \
+        htop \
+        neofetch \
+        qdirstat
+fi
+
+# Check if --pkgs_full_graphical flag was set
+if [ "$PKGS_FULL_GRAPHICAL_FLAG" = true ]; then
+    echo "Installing full graphical packages..."
+
+    # Install graphical applications via brew cask
+    brew install --cask \
+        gimp \
+        openscad \
+        prusaslicer \
+        karabiner-elements \
+        alt-tab \
+        scroll-reverser \
+        firefox
+
+    # Note: meld, freecad, and libreoffice may require different installation methods on Mac
+    # or may not be available. Adding what's available:
+
+    if ! command -v meld &> /dev/null; then
+        echo "Note: meld may need manual installation or use Kaleidoscope as alternative"
+    fi
+fi
+
+# Check if --lazygit flag was set
+if [ "$LAZYGIT_FLAG" = true ]; then
+    if command -v lazygit &> /dev/null; then
+        echo "LazyGit is already installed."
+    else
+        echo "Installing LazyGit..."
+        brew install lazygit
+    fi
+fi
+
+# Check if --starship flag was set
+if [ "$STARSHIP_FLAG" = true ]; then
+    if command -v starship &> /dev/null; then
+        echo "Starship is already installed."
+    else
+        echo "Installing Starship prompt..."
+        brew install starship
+    fi
+fi
+
+# Check if --tailscale flag was set
+if [ "$TAILSCALE_FLAG" = true ]; then
+    if command -v tailscale &> /dev/null; then
+        echo "Tailscale is already installed."
+    else
+        echo "Installing Tailscale VPN..."
+        brew install --cask tailscale
+        echo "Tailscale installed. Launch Tailscale from Applications to connect."
+    fi
+fi
+
+# Check if --ghostty flag was set
+if [ "$GHOSTTY_FLAG" = true ]; then
+    if command -v ghostty &> /dev/null || [ -d "/Applications/Ghostty.app" ]; then
+        echo "Ghostty terminal emulator is already installed."
+    else
+        echo "Installing Ghostty terminal emulator..."
+        brew install --cask ghostty
+        echo "Ghostty terminal emulator installed successfully!"
+    fi
+fi
+
+# Check if --VSCode flag was set
+if [ "$VSCODE_FLAG" = true ]; then
+    if command -v code &> /dev/null || [ -d "/Applications/Visual Studio Code.app" ]; then
+        echo "Visual Studio Code is already installed."
+    else
+        echo "Installing Visual Studio Code..."
+        brew install --cask visual-studio-code
+        echo "Visual Studio Code installed successfully!"
+    fi
+fi
+
+# Check if --dotnet flag was set
+if [ "$DOTNET_FLAG" = true ]; then
+    if command -v dotnet &> /dev/null; then
+        echo ".NET SDK is already installed."
+    else
+        echo "Installing .NET SDK..."
+        brew install --cask dotnet-sdk
+        brew install dotnet@8
+
+        # Configure .NET environment variables
+        export DOTNET_ROOT=/usr/local/share/dotnet
+        export PATH=$PATH:$DOTNET_ROOT
+        export PATH=$PATH:$HOME/.dotnet/tools
+
+        echo ".NET SDK installed successfully!"
+    fi
+
+    # Install .NET global tools
+    if command -v dotnet &> /dev/null; then
+        echo "Installing .NET global tools..."
+        dotnet tool install --global PowerShell 2>/dev/null || echo "PowerShell already installed or failed"
+        dotnet tool install --global git-credential-manager 2>/dev/null || echo "git-credential-manager already installed or failed"
+    fi
+fi
+
+# Check if --signal flag was set
+if [ "$SIGNAL_FLAG" = true ]; then
+    if [ -d "/Applications/Signal.app" ]; then
+        echo "Signal Desktop is already installed."
+    else
+        echo "Installing Signal Desktop..."
+        brew install --cask signal
+        echo "Signal Desktop installed successfully!"
+    fi
+fi
+
+# Check if --claude flag was set
+if [ "$CLAUDE_FLAG" = true ]; then
+    if command -v claude &> /dev/null; then
+        echo "Claude CLI is already installed."
+    else
+        echo "Installing Claude CLI..."
+        curl -fsSL https://claude.ai/install.sh | bash
+        echo "Claude CLI installed successfully!"
+    fi
+fi
+
+# Check if --beyondcompare flag was set
+if [ "$BEYONDCOMPARE_FLAG" = true ]; then
+    if [ -d "/Applications/Beyond Compare.app" ]; then
+        echo "Beyond Compare is already installed."
+    else
+        echo "Installing Beyond Compare..."
+        brew install --cask beyond-compare
+        echo "Beyond Compare installed successfully!"
+    fi
+fi
+
+echo "Mac environment setup complete!"

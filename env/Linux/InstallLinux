@@ -13,6 +13,7 @@ STARSHIP_FLAG=false
 LAZYGIT_FLAG=false
 TAILSCALE_FLAG=false
 CLAUDE_FLAG=false
+CODEX_FLAG=false
 GHOSTTY_FLAG=false
 VSCODE_FLAG=false
 BEYONDCOMPARE_FLAG=false
@@ -55,6 +56,10 @@ while [[ $# -gt 0 ]]; do
             CLAUDE_FLAG=true
             shift
             ;;
+        --codex)
+            CODEX_FLAG=true
+            shift
+            ;;
         --signal)
             SIGNAL_FLAG=true
             shift
@@ -85,6 +90,7 @@ while [[ $# -gt 0 ]]; do
             PKGS_SHELL_FLAG=true
             PKGS_DEV_FLAG=true
             CLAUDE_FLAG=true
+            CODEX_FLAG=true
             LAZYGIT_FLAG=true
             STARSHIP_FLAG=true
             shift
@@ -130,12 +136,13 @@ while [[ $# -gt 0 ]]; do
             echo "  -h, --help, -?    Show this help message and exit"
             echo "  --full_dev        Install full_dev set (Signal, Tailscale, Ghostty, VSCode)"
             echo "  --claude          Install Claude (Fedora only)"
+            echo "  --codex           Install OpenAI Codex CLI using npm"
             echo "  --signal          Install Signal Desktop application"
             echo "  --dotnet          Install .NET SDK and tools"
             echo "  --pkgs_full_console  Install full console packages (includes shell and dev packages)"
             echo "  --pkgs_full_graphical  Install graphical applications (meld, prusa-slicer, openscad, gimp, inkscape, wireshark, freecad, libreoffice, zen)"
             echo "  --pkgs_shell      Install minimal development packages (nano, tmux, curl)"
-            echo "  --pkgs_dev        Install developer packages (python, vim, putty, net-tools, mosh)"
+            echo "  --pkgs_dev        Install developer packages and tools (includes Codex CLI)"
             echo "  --starship        Install Starship prompt"
             echo "  --lazygit         Install LazyGit terminal UI for Git"
             echo "  --tailscale       Install Tailscale VPN"
@@ -252,6 +259,7 @@ if [ "$PKGS_DEV_FLAG" = true ]; then
             make \
             net-tools \
             netcat \
+            npm \
             pandoc \
             putty \
             python3-virtualenv \
@@ -386,59 +394,28 @@ if [ "$TAILSCALE_FLAG" = true ]; then
     fi
 fi
 
+# Check if --codex flag was set
+if [ "$CODEX_FLAG" = true ]; then
+    if command -v codex &> /dev/null; then
+        echo "Codex CLI is already installed."
+    elif command -v npm &> /dev/null; then
+        echo "Installing Codex CLI..."
+        npm i -g @openai/codex
+        echo "Codex CLI installed successfully!"
+    else
+        echo "Warning: npm is required to install Codex CLI"
+    fi
+fi
+
 # Check if --ghostty flag was set (Fedora only)
 if [ "$GHOSTTY_FLAG" = true ] && [ "$DISTRO" = "fedora" ]; then
     if command -v ghostty &> /dev/null; then
         echo "Ghostty terminal emulator is already installed."
     else
-        echo "Building Ghostty terminal emulator from source..."
-
-        # Install build dependencies
-        echo "Installing build dependencies..."
-        sudo dnf install gtk4-devel gtk4-layer-shell-devel zig libadwaita-devel blueprint-compiler gettext
-
-        # Create temporary build directory
-        set -e
-        BUILD_DIR=$(mktemp -d)
-        cd "$BUILD_DIR"
-
-        # Clone Ghostty repository
-        echo "Cloning Ghostty repository..."
-        git clone https://github.com/ghostty-org/ghostty.git
-
-        cd ghostty
-        git checkout v1.2.0
-
-        # Build + /Install Ghostty
-        echo "Installing Ghostty..."
-        zig build -p $HOME/.local -Doptimize=ReleaseFast
-
-        mkdir -p "${HOME}/.local/share/applications"
-        OUTPUT_FILE="${HOME}/.local/share/applications/com.mitchellh.ghostty.desktop"
-        echo "[Desktop Entry]" > $OUTPUT_FILE
-        echo "Name=Ghostty" >> $OUTPUT_FILE
-        echo "Type=Application" >> $OUTPUT_FILE
-        echo "Comment=A terminal emulator" >> $OUTPUT_FILE
-        echo "Exec=${HOME}/.local/bin/ghostty" >> $OUTPUT_FILE
-        echo "Icon=com.mitchellh.ghostty" >> $OUTPUT_FILE
-        echo "Categories=System;TerminalEmulator;" >> $OUTPUT_FILE
-        echo "Keywords=terminal;tty;pty;" >> $OUTPUT_FILE
-        echo "StartupNotify=true" >> $OUTPUT_FILE
-        echo "Terminal=false" >> $OUTPUT_FILE
-        echo "Actions=new-window;" >> $OUTPUT_FILE
-        echo "X-GNOME-UsesNotifications=true" >> $OUTPUT_FILE
-        echo "X-TerminalArgExec=-e" >> $OUTPUT_FILE
-        echo "X-TerminalArgTitle=--title=" >> $OUTPUT_FILE
-        echo "X-TerminalArgAppId=--class=" >> $OUTPUT_FILE
-        echo "X-TerminalArgDir=--working-directory=" >> $OUTPUT_FILE
-        echo "X-TerminalArgHold=--wait-after-command" >> $OUTPUT_FILE
-
-        echo "[Desktop Action new-window]" >> $OUTPUT_FILE
-        echo "Name=New Window" >> $OUTPUT_FILE
-        echo "Exec=${HOME}/.local/bin/ghostty" >> $OUTPUT_FILE
-        chmod +x $OUTPUT_FILE
-
-        echo "Ghostty terminal emulator built and installed successfully!"
+        echo "Installing Ghostty terminal emulator..."
+        sudo dnf copr enable -y scottames/ghostty
+        sudo dnf install -y ghostty
+        echo "Ghostty terminal emulator installed successfully!"
     fi
 elif [ "$GHOSTTY_FLAG" = true ] && [ "$DISTRO" = "ubuntu" ]; then
     echo "Warning: Ghostty installation is only supported on Fedora"

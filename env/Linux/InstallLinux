@@ -140,7 +140,7 @@ while [[ $# -gt 0 ]]; do
             echo "  --signal          Install Signal Desktop application"
             echo "  --dotnet          Install .NET SDK and tools"
             echo "  --pkgs_full_console  Install full console packages (includes shell and dev packages)"
-            echo "  --pkgs_full_graphical  Install graphical applications (meld, prusa-slicer, openscad, gimp, inkscape, wireshark, freecad, libreoffice, zen)"
+            echo "  --pkgs_full_graphical  Install graphical applications (freecad, gimp, inkscape, libreoffice, meld, openscad, prusa-slicer, qownnotes, virtualbox/virtualbox-guest-additions, wireshark)"
             echo "  --pkgs_shell      Install minimal development packages (nano, tmux, curl)"
             echo "  --pkgs_dev        Install developer packages and tools (includes Codex CLI)"
             echo "  --starship        Install Starship prompt"
@@ -325,6 +325,7 @@ if [ "$PKGS_FULL_GRAPHICAL_FLAG" = true ]; then
             meld \
             openscad \
             qownnotes \
+            virtualbox \
             wireshark
 
         # Install PrusaSlicer - check if already installed
@@ -352,6 +353,7 @@ if [ "$PKGS_FULL_GRAPHICAL_FLAG" = true ]; then
             meld \
             openscad \
             qownnotes \
+            virtualbox-guest-additions \
             wireshark
 
         # Install PrusaSlicer - check if already installed

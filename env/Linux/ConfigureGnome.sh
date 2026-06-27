@@ -45,19 +45,55 @@ elif [[ "$DISTRO" == "fedora" ]]; then
     sudo dnf install -y gnome-extensions-app gnome-shell-extension-common
 fi
 
+find_extension_schema_dir() {
+    local uuid="$1"
+    local schema="$2"
+    local dir
+
+    for dir in \
+        "$HOME/.local/share/gnome-shell/extensions/$uuid/schemas" \
+        "/usr/share/gnome-shell/extensions/$uuid/schemas"; do
+        if [[ -f "$dir/gschemas.compiled" ]] && \
+           GSETTINGS_SCHEMA_DIR="$dir" gsettings list-schemas | grep -qx "$schema"; then
+            printf '%s\n' "$dir"
+            return 0
+        fi
+    done
+
+    return 1
+}
+
+set_extension_setting() {
+    local schema_dir="$1"
+    local schema="$2"
+    local key="$3"
+    local value="$4"
+
+    GSETTINGS_SCHEMA_DIR="$schema_dir" gsettings set "$schema" "$key" "$value"
+}
+
 # ========================================
 # Dash to Dock Extension Settings
 # ========================================
-# Set dock icon size to 36 pixels
-gsettings set org.gnome.shell.extensions.dash-to-dock dash-max-icon-size 36
-# Keep dock fixed in position (don't auto-hide)
-gsettings set org.gnome.shell.extensions.dash-to-dock dock-fixed true
-# Don't extend dock to full height of screen
-gsettings set org.gnome.shell.extensions.dash-to-dock extend-height false
-# Show different apps on each workspace
-gsettings set org.gnome.shell.extensions.dash-to-dock isolate-workspaces true
-# Hide trash icon from dock
-gsettings set org.gnome.shell.extensions.dash-to-dock show-trash false
+dash_to_dock_schema="org.gnome.shell.extensions.dash-to-dock"
+dash_to_dock_uuid="dash-to-dock@micxgx.gmail.com"
+dash_to_dock_schema_dir="$(find_extension_schema_dir "$dash_to_dock_uuid" "$dash_to_dock_schema")"
+
+if [[ -z "$dash_to_dock_schema_dir" ]]; then
+    echo "Dash to Dock schema not found. Install/enable $dash_to_dock_uuid before applying dock settings." >&2
+else
+    gnome-extensions enable "$dash_to_dock_uuid" 2>/dev/null || true
+    # Set dock icon size to 36 pixels
+    set_extension_setting "$dash_to_dock_schema_dir" "$dash_to_dock_schema" dash-max-icon-size 36
+    # Keep dock fixed in position (don't auto-hide)
+    set_extension_setting "$dash_to_dock_schema_dir" "$dash_to_dock_schema" dock-fixed true
+    # Don't extend dock to full height of screen
+    set_extension_setting "$dash_to_dock_schema_dir" "$dash_to_dock_schema" extend-height false
+    # Show different apps on each workspace
+    set_extension_setting "$dash_to_dock_schema_dir" "$dash_to_dock_schema" isolate-workspaces true
+    # Hide trash icon from dock
+    set_extension_setting "$dash_to_dock_schema_dir" "$dash_to_dock_schema" show-trash false
+fi
 
 # ========================================
 # Desktop and Peripherals Settings
